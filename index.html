@@ -27,7 +27,7 @@ h3{font-size:16px;color:var(--muted);text-transform:uppercase;letter-spacing:.06
 #top b{color:var(--accent);letter-spacing:.04em}
 #pill{font-size:12px;padding:4px 10px;border-radius:99px;background:var(--surface2);border:1px solid var(--border);color:var(--muted)}
 #pill.ok{color:var(--good)}#pill.busy{color:var(--warn)}
-#main{max-width:720px;margin:0 auto;padding:16px}
+#main{max-width:960px;margin:0 auto;padding:16px}
 #tabs{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--surface);border-top:1px solid var(--border);z-index:30;padding-bottom:env(safe-area-inset-bottom)}
 #tabs button{flex:1;min-height:56px;background:none;border:0;color:var(--muted);font-size:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
 #tabs button i{font-style:normal;font-size:20px;line-height:1}
@@ -125,6 +125,26 @@ details{background:var(--surface);border:1px solid var(--border);border-radius:1
 summary{min-height:48px;display:flex;align-items:center;cursor:pointer;font-weight:600}
 details ul{margin:0 0 12px;padding-left:20px}details li{font-size:14px;color:var(--muted);margin-bottom:4px}
 pre{white-space:pre-wrap;font-size:13px;color:var(--muted);margin:0 0 12px}
+/* ===== META HOME ===== */
+.subtabs{display:flex;gap:8px;overflow-x:auto;margin:0 -16px 16px;padding:0 16px 4px;scrollbar-width:none}
+.subtabs::-webkit-scrollbar{display:none}
+.subtabs button{flex:none;min-height:44px;padding:0 16px;border-radius:99px;border:1px solid var(--border);background:var(--surface);color:var(--muted);font-weight:600;font-size:14px}
+.subtabs button.on{background:var(--accent);border-color:var(--accent);color:#111}
+.tiles{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+.tiles.three{grid-template-columns:repeat(3,1fr)}
+@media(min-width:640px){.tiles{grid-template-columns:repeat(3,1fr)}}
+.tile{min-height:128px;text-align:left;background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:16px;display:flex;flex-direction:column;justify-content:space-between;gap:12px}
+.tile i{font-style:normal;font-size:30px;line-height:1}
+.tile b{display:block;font-size:17px}
+.tile span{display:block;font-size:13px;color:var(--muted);margin-top:2px}
+.tile:active,.tile:hover{border-color:var(--accent)}
+.tile.small-tile{min-height:96px;align-items:center;text-align:center;justify-content:center;gap:8px}
+.tile.small-tile b{font-size:14px}
+.fams{display:grid;gap:12px;grid-template-columns:1fr}
+.fams .card{margin:0}
+@media(min-width:640px){.fams{grid-template-columns:1fr 1fr}.fams .card.wide{grid-column:1/-1}}
+.lean input[type=range]{width:100%;accent-color:var(--accent);height:40px;margin:4px 0}
+.leanlab{color:var(--accent)}
 /* ===== SHEET ===== */
 #sheetbg{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:40;display:none}
 #sheet{position:fixed;left:0;right:0;bottom:0;z-index:50;background:var(--surface);border-top:1px solid var(--border);border-radius:16px 16px 0 0;max-height:88vh;display:none;flex-direction:column;max-width:720px;margin:0 auto}
@@ -366,7 +386,7 @@ function normBuild(b) { // fill any missing fields in a loaded build
 }
 const builds = new Map(); // id -> build (saved or touched)
 let cur = newBuild();
-const ui = {tab: "meta", cmp: [], back: "meta", meta: {q: "", act: [], wpn: [], style: [], mine: false, variant: {}, open: "", top: "overall", topAll: false}, find: {mode: "", style: "", cls: "", q: ""}, own: {guns: {open: false, q: "", flt: [], mine: false}, gear: {open: false, q: "", flt: [], mine: false}}, anchor: {gun: "", gear: ""}, ownOnly: false, open: {}, saved: ""};
+const ui = {tab: "meta", cmp: [], back: "meta", meta: {q: "", act: [], wpn: [], style: [], mine: false, variant: {}, open: "", top: "overall", topAll: false, sec: "home", lean: 50}, find: {mode: "", style: "", cls: "", q: ""}, own: {guns: {open: false, q: "", flt: [], mine: false}, gear: {open: false, q: "", flt: [], mine: false}}, anchor: {gun: "", gear: ""}, ownOnly: false, open: {}, saved: ""};
 
 function progress(b) {
   let done = 0, total = 0;
@@ -792,7 +812,7 @@ function talentCard(label, t) { // t: {name, desc}
 }
 function metaUsing(test) { return META.filter(m => m.gear.some(e => test(e))); }
 function usingBtn(list) {
-  return el("button", {class: "btn block", style: "margin-top:8px", onclick: () => showInfo(() => infoSheet("Meta builds using this", list.length ? list.map(m => el("button", {class: "opt", onclick: () => { closeSheet(); Object.assign(ui.meta, {q: "", act: [], wpn: [], style: [], mine: false, open: m.family}); ui.meta.variant[m.family] = m.id; go("meta"); scrollToFam(m.family); }}, el("span", {class: "grow"}, S(m.name), el("small", {text: varLabel(m.variant)})))) : [el("div", {class: "empty-msg", text: "No meta builds use this yet."})]))}, "Meta builds using this (" + list.length + ")");
+  return el("button", {class: "btn block", style: "margin-top:8px", onclick: () => showInfo(() => infoSheet("Meta builds using this", list.length ? list.map(m => el("button", {class: "opt", onclick: () => { closeSheet(); Object.assign(ui.meta, {q: "", act: [], wpn: [], style: [], mine: false, open: m.family, sec: "library"}); ui.meta.variant[m.family] = m.id; go("meta"); scrollToFam(m.family); }}, el("span", {class: "grow"}, S(m.name), el("small", {text: varLabel(m.variant)})))) : [el("div", {class: "empty-msg", text: "No meta builds use this yet."})]))}, "Meta builds using this (" + list.length + ")");
 }
 function setInfo(o) {
   const ex = O(O(EXPLAIN.sets)[o.id]), cnt = bonusCounts(cur).sets, kids = [];
@@ -1220,14 +1240,54 @@ function mainGear(m) { const c = {}; let best = "", n = 0; m.gear.forEach(e => {
 function scrollToFam(fam) { setTimeout(() => { const e = document.getElementById("fam-" + slug(fam)); if (e && e.scrollIntoView) e.scrollIntoView({block: "start"}); }, 0); }
 const MODES = [["overall", "Best overall"], ["damage", "Most damage"], ["survival", "Most survival"]];
 
+const META_SECS = [["home", "\ud83c\udfe0 Home"], ["library", "\ud83d\udcda Build library"], ["top", "\ud83c\udfc6 Top 10"], ["guns", "\ud83d\udd2b My guns"], ["gear", "\ud83d\udee1\ufe0f My exotics"]];
+const leanVariant = v => v < 34 ? "glass-cannon" : v > 66 ? "survival" : "balanced";
+const leanLabel = v => varLabel(leanVariant(v));
+function metaGo(sec) { ui.meta.sec = sec; render(); window.scrollTo(0, 0); }
+function metaFams(list) { const fams = []; list.forEach(m => { if (fams.indexOf(m.family) < 0) fams.push(m.family); }); return fams; }
+function famActive(fam) { // tapped variant wins, else the slider's zone, else balanced
+  const f = ui.meta, vs = variantsOf(fam), want = leanVariant(f.lean);
+  return META_BY[f.variant[fam]] || vs.find(m => m.variant === want) || vs.find(m => m.variant === "balanced") || vs[0];
+}
+
 function viewMeta() {
+  const f = ui.meta; if (!f.sec) f.sec = "home";
+  main.append(el("div", {class: "subtabs", role: "tablist"}, META_SECS.map(s => el("button", {class: f.sec === s[0] ? "on" : "", role: "tab", "aria-selected": f.sec === s[0] ? "true" : "false", onclick: () => metaGo(s[0])}, s[1]))));
+  panelDraws.length = 0;
+  ({home: metaHome, library: metaLibrary, top: metaTop, guns: () => metaOwn("guns"), gear: () => metaOwn("gear")})[f.sec]();
+  trayBox = el("div", {class: "atray"}); main.append(el("div", {style: "height:80px"}), trayBox); drawTray();
+}
+
+function metaHome() {
+  main.append(el("h2", {text: "Meta builds"}), el("div", {class: "small", style: "margin:-8px 0 16px", text: "Pro builds, fully kitted. Pick a box to start."}));
+  const fams = metaFams(META), saved = builds.size;
+  const tile = (icon, title, sub, fn) => el("button", {class: "tile", onclick: fn}, el("i", {text: icon}), el("div", {}, el("b", {text: title}), el("span", {text: sub})));
+  main.append(el("div", {class: "tiles"},
+    tile("\ud83d\udcda", "Build library", fams.length + " pro builds", () => metaGo("library")),
+    tile("\ud83c\udfc6", "Top 10 builds", "Best overall, damage or survival", () => metaGo("top")),
+    tile("\u2630", "My builds", saved + " saved", () => go("saved")),
+    tile("\ud83d\udd2b", "My guns", own.guns.size + " owned", () => metaGo("guns")),
+    tile("\ud83d\udee1\ufe0f", "My exotics", own.gear.size + " owned", () => metaGo("gear")),
+    tile("\u2692", "Current build", S(cur.name) || "Start a new one", () => go("build"))));
+  // quick lean picker straight into the library
+  main.append(el("h3", {text: "What do you want?"}), el("div", {class: "tiles three"}, [[10, "\ud83d\udd25", "More damage"], [50, "\u2696\ufe0f", "Balanced"], [90, "\ud83d\udee1\ufe0f", "Survival"]].map(x =>
+    el("button", {class: "tile small-tile", onclick: () => { ui.meta.lean = x[0]; ui.meta.variant = {}; metaGo("library"); }}, el("i", {text: x[1]}), el("b", {text: x[2]})))));
+}
+
+function metaLibrary() {
   const f = ui.meta;
-  main.append(el("h2", {text: "Meta builds"}), el("div", {class: "small", style: "margin:-8px 0 16px", text: "Pro builds, fully kitted (normal rolls). Pick one, then tick what you have."}));
-  panelDraws.length = 0; main.append(ownPanel("guns"), ownPanel("gear"));
   const fbtn = el("button", {class: "btn", style: "white-space:nowrap"}, "Filters (" + filterCount() + ")");
   fbtn.addEventListener("click", openFilters);
-  main.append(el("div", {class: "row"}, el("input", {type: "search", placeholder: "Search gun, gear set, talent…", value: f.q, "aria-label": "Search builds", oninput: e => { f.q = e.target.value; drawResults(); }}), fbtn));
-  const chipsBox = el("div", {class: "chips", style: "margin:8px 0"}), box = el("div");
+  main.append(el("h2", {text: "Build library"}));
+  // damage <-> survival slider
+  const lab = el("b", {class: "leanlab"}), rng = el("input", {type: "range", min: "0", max: "100", step: "1", value: String(f.lean), "aria-label": "Damage or survival"});
+  const setLab = () => { lab.textContent = leanLabel(f.lean); };
+  rng.addEventListener("input", e => { const before = leanVariant(f.lean); f.lean = +e.target.value; setLab(); if (leanVariant(f.lean) !== before) f.variant = {}; drawResults(); });
+  setLab();
+  main.append(el("div", {class: "card lean"}, el("div", {class: "row"}, el("span", {class: "grow small", text: "Slide to choose"}), lab), rng,
+    el("div", {class: "mlab"}, el("span", {text: "\ud83d\udd25 Damage"}), el("span", {text: "\u2696\ufe0f Balanced"}), el("span", {text: "\ud83d\udee1\ufe0f Survival"}))));
+  main.append(el("div", {class: "row"}, el("input", {type: "search", placeholder: "Search gun, gear set, talent\u2026", value: f.q, "aria-label": "Search builds", oninput: e => { f.q = e.target.value; drawResults(); }}), fbtn));
+  const chipsBox = el("div", {class: "chips", style: "margin:8px 0"}), box = el("div", {class: "fams"});
   main.append(chipsBox, box);
   function drawResults() {
     clear(chipsBox); clear(box); fbtn.textContent = "Filters (" + filterCount() + ")";
@@ -1235,60 +1295,72 @@ function viewMeta() {
     if (f.mine) chipsBox.append(el("button", {class: "chip on", onclick: () => { f.mine = false; render(); }}, "Added by you \u2715"));
     const list = META.filter(metaMatches);
     if (!list.length) { box.append(el("div", {class: "empty-msg", text: META.length ? "No builds match. Try fewer filters." : "No meta builds loaded yet."})); return; }
-    // ---- Top 10
-    const key = m => { const sc = metaScore(m); return f.top === "damage" ? sc.parts.damage.v + sc.total / 1000 : f.top === "survival" ? sc.parts.survival.v + sc.total / 1000 : sc.total; };
-    const top = list.slice().sort((a, c) => key(c) - key(a)).slice(0, 10), shownTop = f.topAll ? top : top.slice(0, 3);
-    const tb = el("div", {class: "card"}, el("b", {text: "Top 10 builds"}),
-      el("div", {class: "vsw"}, MODES.map(md => el("button", {class: f.top === md[0] ? "on" : "", onclick: () => { f.top = md[0]; drawResults(); }}, md[1]))));
-    shownTop.forEach((m, i) => { const sc = metaScore(m);
-      tb.append(el("button", {class: "opt", onclick: () => { f.variant[m.family] = m.id; f.open = m.family; render(); scrollToFam(m.family); }},
-        el("b", {style: "min-width:28px", text: "#" + (i + 1)}), el("span", {class: "grow"}, el("div", {class: "line1", text: mainGun(m)}), el("small", {class: "line1", text: mainGear(m)})),
-        el("span", {text: varLabel(m.variant).split(" ")[0]}), el("b", {class: "num", text: sc.total + " " + sc.grade}))); });
-    if (top.length > 3) tb.append(el("button", {class: "btn block", style: "margin-top:8px", onclick: () => { f.topAll = !f.topAll; drawResults(); }}, f.topAll ? "Show top 3" : "Show all " + top.length));
-    box.append(tb);
-    // ---- family cards (collapsed by default, one open at a time)
-    const fams = []; list.forEach(m => { if (fams.indexOf(m.family) < 0) fams.push(m.family); });
-    fams.forEach(fam => {
-      const vs = variantsOf(fam), act = META_BY[f.variant[fam]] || vs.find(m => m.variant === "balanced") || vs[0], info = metaCalc(act), src = act.source, msc = metaScore(act), open = f.open === fam;
-      const card = el("div", {class: "card", id: "fam-" + slug(fam)});
-      card.append(el("div", {class: "row"}, el("b", {class: "grow", style: "font-size:18px", text: S(act.name)}), scoreTag(msc), qBadge(act)));
-      if (vs.length > 1) card.append(varSwitch(vs, act.id, m => { f.variant[fam] = m.id; render(); }));
-      card.append(el("div", {style: "margin:8px 0"}, meter(info.bal.share)), el("div", {class: "small", text: info.bal.verdict}),
-        el("div", {class: "small", style: "margin-top:4px", text: mainGun(act) + " \u00b7 " + mainGear(act)}),
-        (ownsGun(mainGun(act)) || act.weapons.some(w => ownsGun(S(w.name))) || act.gear.some(e => ownsGear(S(e.item)))) ? haveChip() : null);
-      if (metaBuildFor(act).coresEstimated) card.append(el("div", {class: "small", text: "Cores estimated from the build type."}));
-      if (act.custom) card.append(el("div", {style: "margin-top:8px"}, el("span", {class: "tag mine", text: "Added by you" + (src.creator ? " \u00b7 " + S(src.creator) : "") + (/youtu/i.test(S(src.url)) ? " \u00b7 YouTube" : "")})));
-      if (open) {
-        if (act.difficulty) card.append(el("div", {style: "margin-top:8px"}, el("span", {class: "tag", text: "Difficulty: " + S(act.difficulty)})));
-        if (act.summary) card.append(el("div", {style: "margin:8px 0", text: S(act.summary)}));
-        const sc = vs.map(m => ({m, v: metaCalc(m).score})).filter(x => x.v != null);
-        if (sc.length) card.append(el("div", {class: "scores"}, sc.map(x => el("div", {class: x.m.id === act.id ? "on" : ""}, el("b", {text: fmt(x.v)}), varLabel(x.m.variant)))), el("div", {class: "small", text: "DPS score: a relative number to compare variants, not real damage."}));
-        if (act.whyItWorks) card.append(el("div", {style: "margin-top:12px"}, el("b", {text: "Pros say"}), el("div", {class: "small", text: S(act.whyItWorks)})));
-        card.append(bullets(act.pros.slice(0, 3), "pros"), bullets(act.cons.slice(0, 2), "cons"));
-        const seen = {}, kit = [];
-        act.gear.forEach(e => { const n = S(e.item); if (n && !seen[lc(n)]) { seen[lc(n)] = 1; kit.push(lnkTag(n, "auto", n)); } });
-        act.gear.forEach(e => { const n = S(e.talent); if (n && !seen[lc(n)]) { seen[lc(n)] = 1; kit.push(lnkTag(n + " (talent)", "talent", n)); } });
-        if (kit.length) card.append(el("div", {class: "small", style: "margin-top:8px", text: "Tap to see what each does"}), el("div", {style: "margin-top:4px"}, kit));
-        const aseen = {}, atags = [], addA = n => { n = S(n); const e = attrFor(n); if (e && !aseen[e.id]) { aseen[e.id] = 1; atags.push(attrTag(e.name, n)); } };
-        act.gear.forEach(e => { addA(e.core); A(e.minors).forEach(addA); });
-        if (atags.length) card.append(el("div", {class: "small", style: "margin-top:8px", text: "Attributes used \u2013 tap to learn"}), el("div", {style: "margin-top:4px"}, atags));
-        const TS = {chc: "crit-chance", chd: "crit-damage", hsd: "headshot-damage", wd: "weapon-damage", armor: "armor", skilltier: "skill-tier", skilldmg: "skill-damage", health: "health"}, ts = O(act.targetStats), tt = [];
-        Object.keys(ts).forEach(k => { const id = TS[k.toLowerCase()], e = id && ATTRG_BY[id]; if (e && num(ts[k])) tt.push(attrTag(S(e.name) + " " + fmt(num(ts[k])) + (/armor/.test(k) ? "" : "%"), e.name)); });
-        if (tt.length) card.append(el("div", {class: "small", style: "margin-top:8px", text: "Aims for"}), el("div", {style: "margin-top:4px"}, tt));
-        if (act.howToPlay.length) card.append(el("details", {}, el("summary", {text: "How to play"}), bullets(act.howToPlay, "")));
-        card.append(el("div", {style: "margin-top:8px"}, chipsOf(act.activity.concat(act.styles).slice(0, 5))));
-        if (src.creator || src.date) card.append(el("div", {class: "small", text: [S(src.creator), S(src.date)].filter(Boolean).join(" \u00b7 ")}));
-        card.append(el("div", {class: "row", style: "margin-top:12px"}, el("button", {class: "btn pri grow", onclick: () => useMeta(act)}, "Use this build"), el("button", {class: "btn" + (cmpHas("meta", act.id) ? " pri" : ""), onclick: () => cmpToggle("meta", act.id)}, cmpHas("meta", act.id) ? "\u2713 Compare" : "Compare")));
-      }
-      card.append(el("button", {class: "btn block", style: "margin-top:8px", onclick: () => { f.open = open ? "" : fam; render(); if (!open) scrollToFam(fam); }}, open ? "Less \u25b2" : "More \u25be"));
-      box.append(card);
-    });
+    const target = 0.85 - 0.6 * f.lean / 100; // damage share the slider asks for
+    const fams = metaFams(list).map(fam => { const act = famActive(fam); return {fam, act, d: Math.abs(metaCalc(act).bal.share - target), s: metaScore(act).total}; })
+      .sort((a, c) => (a.d - c.d) || (c.s - a.s));
+    fams.forEach(x => box.append(famCard(x.fam, x.act)));
   }
   drawResults();
-  trayBox = el("div", {class: "atray"}); main.append(el("div", {style: "height:80px"}), trayBox); drawTray();
 }
 
-/* "Pairs with" helper: top 3 from gun data, gear sets and meta builds using the same gun */
+function famCard(fam, act) {
+  const f = ui.meta, vs = variantsOf(fam), info = metaCalc(act), src = act.source, msc = metaScore(act), open = f.open === fam;
+  const card = el("div", {class: "card" + (open ? " wide" : ""), id: "fam-" + slug(fam)});
+  card.append(el("div", {class: "row"}, el("b", {class: "grow", style: "font-size:18px", text: S(act.name)}), scoreTag(msc), qBadge(act)));
+  if (vs.length > 1) card.append(varSwitch(vs, act.id, m => { f.variant[fam] = m.id; render(); }));
+  card.append(el("div", {style: "margin:8px 0"}, meter(info.bal.share)), el("div", {class: "small", text: info.bal.verdict}),
+    el("div", {class: "small", style: "margin-top:4px", text: mainGun(act) + " \u00b7 " + mainGear(act)}),
+    (ownsGun(mainGun(act)) || act.weapons.some(w => ownsGun(S(w.name))) || act.gear.some(e => ownsGear(S(e.item)))) ? haveChip() : "");
+  if (metaBuildFor(act).coresEstimated) card.append(el("div", {class: "small", text: "Cores estimated from the build type."}));
+  if (act.custom) card.append(el("div", {style: "margin-top:8px"}, el("span", {class: "tag mine", text: "Added by you" + (src.creator ? " \u00b7 " + S(src.creator) : "") + (/youtu/i.test(S(src.url)) ? " \u00b7 YouTube" : "")})));
+  if (open) {
+    if (act.difficulty) card.append(el("div", {style: "margin-top:8px"}, el("span", {class: "tag", text: "Difficulty: " + S(act.difficulty)})));
+    if (act.summary) card.append(el("div", {style: "margin:8px 0", text: S(act.summary)}));
+    const sc = vs.map(m => ({m, v: metaCalc(m).score})).filter(x => x.v != null);
+    if (sc.length) card.append(el("div", {class: "scores"}, sc.map(x => el("div", {class: x.m.id === act.id ? "on" : ""}, el("b", {text: fmt(x.v)}), varLabel(x.m.variant)))), el("div", {class: "small", text: "DPS score: a relative number to compare variants, not real damage."}));
+    if (act.whyItWorks) card.append(el("div", {style: "margin-top:12px"}, el("b", {text: "Pros say"}), el("div", {class: "small", text: S(act.whyItWorks)})));
+    card.append(bullets(act.pros.slice(0, 3), "pros"), bullets(act.cons.slice(0, 2), "cons"));
+    const seen = {}, kit = [];
+    act.gear.forEach(e => { const n = S(e.item); if (n && !seen[lc(n)]) { seen[lc(n)] = 1; kit.push(lnkTag(n, "auto", n)); } });
+    act.gear.forEach(e => { const n = S(e.talent); if (n && !seen[lc(n)]) { seen[lc(n)] = 1; kit.push(lnkTag(n + " (talent)", "talent", n)); } });
+    if (kit.length) card.append(el("div", {class: "small", style: "margin-top:8px", text: "Tap to see what each does"}), el("div", {style: "margin-top:4px"}, kit));
+    const aseen = {}, atags = [], addA = n => { n = S(n); const e = attrFor(n); if (e && !aseen[e.id]) { aseen[e.id] = 1; atags.push(attrTag(e.name, n)); } };
+    act.gear.forEach(e => { addA(e.core); A(e.minors).forEach(addA); });
+    if (atags.length) card.append(el("div", {class: "small", style: "margin-top:8px", text: "Attributes used \u2013 tap to learn"}), el("div", {style: "margin-top:4px"}, atags));
+    const TS = {chc: "crit-chance", chd: "crit-damage", hsd: "headshot-damage", wd: "weapon-damage", armor: "armor", skilltier: "skill-tier", skilldmg: "skill-damage", health: "health"}, ts = O(act.targetStats), tt = [];
+    Object.keys(ts).forEach(k => { const id = TS[k.toLowerCase()], e = id && ATTRG_BY[id]; if (e && num(ts[k])) tt.push(attrTag(S(e.name) + " " + fmt(num(ts[k])) + (/armor/.test(k) ? "" : "%"), e.name)); });
+    if (tt.length) card.append(el("div", {class: "small", style: "margin-top:8px", text: "Aims for"}), el("div", {style: "margin-top:4px"}, tt));
+    if (act.howToPlay.length) card.append(el("details", {}, el("summary", {text: "How to play"}), bullets(act.howToPlay, "")));
+    card.append(el("div", {style: "margin-top:8px"}, chipsOf(act.activity.concat(act.styles).slice(0, 5))));
+    if (src.creator || src.date) card.append(el("div", {class: "small", text: [S(src.creator), S(src.date)].filter(Boolean).join(" \u00b7 ")}));
+    card.append(el("div", {class: "row", style: "margin-top:12px"}, el("button", {class: "btn pri grow", onclick: () => useMeta(act)}, "Use this build"), el("button", {class: "btn" + (cmpHas("meta", act.id) ? " pri" : ""), onclick: () => cmpToggle("meta", act.id)}, cmpHas("meta", act.id) ? "\u2713 Compare" : "Compare")));
+  }
+  card.append(el("button", {class: "btn block", style: "margin-top:8px", onclick: () => { f.open = open ? "" : fam; render(); if (!open) scrollToFam(fam); }}, open ? "Less \u25b2" : "More \u25be"));
+  return card;
+}
+
+function metaTop() {
+  const f = ui.meta;
+  main.append(el("h2", {text: "Top 10 builds"}));
+  const tb = el("div", {class: "card"}); main.append(tb);
+  function draw() {
+    clear(tb);
+    const list = META.slice(), key = m => { const sc = metaScore(m); return f.top === "damage" ? sc.parts.damage.v + sc.total / 1000 : f.top === "survival" ? sc.parts.survival.v + sc.total / 1000 : sc.total; };
+    const top = list.sort((a, c) => key(c) - key(a)).slice(0, 10);
+    tb.append(el("div", {class: "vsw"}, MODES.map(md => el("button", {class: f.top === md[0] ? "on" : "", onclick: () => { f.top = md[0]; draw(); }}, md[1]))));
+    top.forEach((m, i) => { const sc = metaScore(m);
+      tb.append(el("button", {class: "opt", onclick: () => { f.variant[m.family] = m.id; f.open = m.family; metaGo("library"); scrollToFam(m.family); }},
+        el("b", {style: "min-width:28px", text: "#" + (i + 1)}), el("span", {class: "grow"}, el("div", {class: "line1", text: mainGun(m)}), el("small", {class: "line1", text: mainGear(m)})),
+        el("span", {text: varLabel(m.variant).split(" ")[0]}), el("b", {class: "num", text: sc.total + " " + sc.grade}))); });
+  }
+  draw();
+}
+
+function metaOwn(kind) {
+  ui.own[kind].open = true; // always open on its own tab
+  main.append(el("div", {class: "small", style: "margin-bottom:8px", text: "Tick what you own. Pin a gun or exotic, then tap Make build."}), ownPanel(kind));
+}
+
 function pairsFor(g) {
   const sc = {}, bump = (name, pts, kind) => { if (!name) return; const k = lc(name); sc[k] = sc[k] || {name, pts: 0, kind}; sc[k].pts += pts; };
   A(g.pairsWith).forEach(r => { const o = SET_BY[slug(r)] || BRAND_BY[slug(r)]; bump(o ? o.name : r, 3, o && SET_BY[o.id] === o ? "set" : "brand"); });
@@ -1500,7 +1572,7 @@ function openBuildSheet() {
   });
   if (R.others.length) { kids.push(el("div", {class: "grp", text: "Other pro builds with this (" + R.others.length + ")"}));
     R.others.forEach(x => { const m = x.rep.m, sc = metaScore(m);
-      kids.push(el("button", {class: "opt", onclick: () => { closeSheet(); Object.assign(ui.meta, {q: "", act: [], wpn: [], style: [], mine: false, open: m.family}); ui.meta.variant[m.family] = m.id; go("meta"); scrollToFam(m.family); }},
+      kids.push(el("button", {class: "opt", onclick: () => { closeSheet(); Object.assign(ui.meta, {q: "", act: [], wpn: [], style: [], mine: false, open: m.family, sec: "library"}); ui.meta.variant[m.family] = m.id; go("meta"); scrollToFam(m.family); }},
         el("span", {class: "grow"}, S(m.name), el("small", {text: varLabel(m.variant) + (x.rep.f.n < R.want ? " \u00b7 partial match" : "")})), el("b", {class: "num", text: sc.total + " " + sc.grade}))); }); }
   openSheet("Build with " + names, kids);
 }
