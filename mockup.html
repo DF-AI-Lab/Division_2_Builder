@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Loadout mockup</title>
+<style>
+  :root {
+    --bg: #0b0d10; --panel: #15181d; --line: #2a2f37; --text: #e8eaed; --dim: #8a929c;
+    --orange: #ff6d10; --exotic: #d9412b; --named: #e0b21c; --set: #3fae5a; --brand: #c9ced6;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.3 system-ui, sans-serif; }
+  .wrap { max-width: 520px; margin: 0 auto; padding: 16px; }
+
+  /* role picker */
+  .roles { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 6px; }
+  .role { flex: none; padding: 8px 14px; border: 1px solid var(--line); border-radius: 20px;
+          background: var(--panel); color: var(--dim); font-weight: 600; cursor: pointer; }
+  .role.on { background: var(--orange); border-color: var(--orange); color: #111; }
+
+  /* build header */
+  .head { margin: 20px 0 14px; }
+  .tag { display: inline-block; padding: 4px 10px; border-radius: 4px; background: var(--exotic);
+         font-size: 13px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+  .name { font-size: 24px; font-weight: 800; margin: 8px 0 0; }
+
+  /* stat bars */
+  .bars { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin-bottom: 18px; }
+  .bar b { display: block; font-size: 12px; color: var(--dim); text-transform: uppercase; margin-bottom: 5px; }
+  .meter { height: 8px; background: var(--line); border-radius: 4px; overflow: hidden; }
+  .meter i { display: block; height: 100%; }
+
+  /* grid */
+  .label { font-size: 12px; color: var(--dim); text-transform: uppercase; letter-spacing: .1em; margin: 16px 0 6px; }
+  .row3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .tile { background: var(--panel); border: 1px solid var(--line); border-left: 5px solid var(--brand);
+          border-radius: 4px; padding: 10px; min-height: 72px; cursor: pointer; position: relative; }
+  .tile:active { transform: scale(.97); }
+  .tile .slot { font-size: 11px; color: var(--dim); text-transform: uppercase; }
+  .tile .item { font-weight: 700; margin-top: 4px; }
+  .tile .icon { position: absolute; right: 8px; top: 8px; width: 22px; height: 22px; border-radius: 4px;
+                background: var(--line); opacity: .7; }
+  .tile.got::after { content: "✓"; position: absolute; right: 9px; bottom: 6px; color: var(--set); font-weight: 900; }
+  .exotic { border-left-color: var(--exotic); background: linear-gradient(90deg, #3a1610, var(--panel) 70%); }
+  .named  { border-left-color: var(--named);  background: linear-gradient(90deg, #3a300c, var(--panel) 70%); }
+  .set    { border-left-color: var(--set);    background: linear-gradient(90deg, #12301a, var(--panel) 70%); }
+
+  .key { display: flex; gap: 14px; margin-top: 18px; font-size: 12px; color: var(--dim); flex-wrap: wrap; }
+  .key span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 2px;
+                      margin-right: 5px; background: var(--c); }
+
+  /* pop-up */
+  .pop { position: fixed; left: 0; right: 0; bottom: -100%; background: #1c2027; border-top: 3px solid var(--orange);
+         padding: 20px; transition: bottom .2s; max-width: 520px; margin: 0 auto; border-radius: 12px 12px 0 0; }
+  .pop.open { bottom: 0; }
+  .pop h2 { margin: 0 0 12px; font-size: 20px; }
+  .pop .line { margin: 8px 0; }
+  .pop .line b { color: var(--orange); }
+  .pop button { margin-top: 14px; width: 100%; padding: 12px; border: 0; border-radius: 6px;
+                background: var(--orange); color: #111; font-weight: 800; font-size: 15px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="roles" id="roles"></div>
+
+  <div class="head">
+    <span class="tag" id="tag"></span>
+    <div class="name" id="name"></div>
+  </div>
+
+  <div class="bars" id="bars"></div>
+
+  <div class="label">Weapons</div>
+  <div class="row3" id="weapons"></div>
+
+  <div class="label">Gear</div>
+  <div class="row2" id="gear"></div>
+
+  <div class="label">Skills</div>
+  <div class="row2" id="skills"></div>
+
+  <div class="key">
+    <span style="--c:var(--exotic)">Exotic</span>
+    <span style="--c:var(--named)">Named</span>
+    <span style="--c:var(--set)">Gear set</span>
+    <span style="--c:var(--brand)">Brand</span>
+  </div>
+</div>
+
+<div class="pop" id="pop">
+  <h2 id="popName"></h2>
+  <div id="popLines"></div>
+  <button id="popBtn">I've got this ✓</button>
+</div>
+
+<script>
+// Sample builds, just for the mockup
+const BUILDS = {
+  "Glass Cannon": { colour: "#d9412b", name: "Striker Burst",
+    bars: { Damage: 95, Survive: 20, Skills: 10 },
+    weapons: [["Primary", "Rifle", "set"], ["Secondary", "SMG", "brand"], ["Sidearm", "Pistol", "brand"]],
+    gear: [["Mask", "Striker", "set"], ["Chest", "Striker", "set"], ["Backpack", "Striker", "set"],
+           ["Gloves", "Striker", "set"], ["Holster", "Ceska", "brand"], ["Kneepads", "Named knees", "named"]],
+    skills: [["Skill 1", "Assault Turret"], ["Skill 2", "Reviver Hive"]] },
+  "Skills": { colour: "#2f7fd9", name: "Turret & Drone",
+    bars: { Damage: 40, Survive: 45, Skills: 95 },
+    weapons: [["Primary", "LMG", "brand"], ["Secondary", "Exotic SMG", "exotic"], ["Sidearm", "Pistol", "brand"]],
+    gear: [["Mask", "Skill brand", "brand"], ["Chest", "Named chest", "named"], ["Backpack", "Skill brand", "brand"],
+           ["Gloves", "Skill brand", "brand"], ["Holster", "Skill brand", "brand"], ["Kneepads", "Skill brand", "brand"]],
+    skills: [["Skill 1", "Assault Turret"], ["Skill 2", "Striker Drone"]] },
+  "Healer": { colour: "#3fae5a", name: "Team Medic",
+    bars: { Damage: 25, Survive: 60, Skills: 85 },
+    weapons: [["Primary", "AR", "brand"], ["Secondary", "Shotgun", "brand"], ["Sidearm", "Pistol", "brand"]],
+    gear: [["Mask", "Repair brand", "brand"], ["Chest", "Named chest", "named"], ["Backpack", "Repair brand", "brand"],
+           ["Gloves", "Repair brand", "brand"], ["Holster", "Repair brand", "brand"], ["Kneepads", "Repair brand", "brand"]],
+    skills: [["Skill 1", "Chem Launcher"], ["Skill 2", "Fixer Drone"]] },
+  "Tank": { colour: "#8a929c", name: "Wall of Armour",
+    bars: { Damage: 35, Survive: 98, Skills: 20 },
+    weapons: [["Primary", "Shotgun", "brand"], ["Secondary", "LMG", "brand"], ["Sidearm", "Pistol", "brand"]],
+    gear: [["Mask", "Armour set", "set"], ["Chest", "Armour set", "set"], ["Backpack", "Armour set", "set"],
+           ["Gloves", "Armour set", "set"], ["Holster", "Armour brand", "brand"], ["Kneepads", "Exotic knees", "exotic"]],
+    skills: [["Skill 1", "Shield"], ["Skill 2", "Reviver Hive"]] },
+  "Team Support": { colour: "#e0b21c", name: "Buff Bot",
+    bars: { Damage: 45, Survive: 55, Skills: 70 },
+    weapons: [["Primary", "Rifle", "brand"], ["Secondary", "SMG", "brand"], ["Sidearm", "Pistol", "brand"]],
+    gear: [["Mask", "Support set", "set"], ["Chest", "Support set", "set"], ["Backpack", "Support set", "set"],
+           ["Gloves", "Support set", "set"], ["Holster", "Brand", "brand"], ["Kneepads", "Named knees", "named"]],
+    skills: [["Skill 1", "Pulse"], ["Skill 2", "Firefly"]] }
+};
+const BAR_COLOURS = { Damage: "#d9412b", Survive: "#2f7fd9", Skills: "#e0b21c" };
+const got = new Set();
+
+const $ = id => document.getElementById(id);
+function make(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; }
+
+function tile(slot, item, kind) {
+  const t = make("div", "tile " + (kind || ""));
+  t.append(make("div", "slot", slot), make("div", "item", item), make("div", "icon"));
+  const key = slot + item;
+  if (got.has(key)) t.classList.add("got");
+  t.onclick = () => openPop(slot, item, kind, key);
+  return t;
+}
+
+function show(role) {
+  const b = BUILDS[role];
+  [...$("roles").children].forEach(c => c.classList.toggle("on", c.textContent === role));
+  $("tag").textContent = role; $("tag").style.background = b.colour; $("tag").style.color = role === "Team Support" ? "#111" : "#fff";
+  $("name").textContent = b.name;
+  $("bars").replaceChildren(...Object.entries(b.bars).map(([k, v]) => {
+    const d = make("div", "bar"); d.append(make("b", null, k));
+    const m = make("div", "meter"), i = make("i"); i.style.width = v + "%"; i.style.background = BAR_COLOURS[k];
+    m.append(i); d.append(m); return d;
+  }));
+  $("weapons").replaceChildren(...b.weapons.map(w => tile(...w)));
+  $("gear").replaceChildren(...b.gear.map(g => tile(...g)));
+  $("skills").replaceChildren(...b.skills.map(s => tile(s[0], s[1], "")));
+  current = role;
+}
+
+let current, popKey;
+function openPop(slot, item, kind, key) {
+  popKey = key;
+  $("popName").textContent = item;
+  const lines = [["Slot", slot], ["Type", { exotic: "Exotic", named: "Named", set: "Gear set", brand: "Brand" }[kind] || "Skill"], ["Roll", "Crit Hit Damage"]];
+  $("popLines").replaceChildren(...lines.map(([a, b]) => { const d = make("div", "line"); d.append(make("b", null, a + ": "), b); return d; }));
+  $("popBtn").textContent = got.has(key) ? "Untick" : "I've got this ✓";
+  $("pop").classList.add("open");
+}
+$("popBtn").onclick = () => { got.has(popKey) ? got.delete(popKey) : got.add(popKey); $("pop").classList.remove("open"); show(current); };
+document.addEventListener("click", e => { if (!$("pop").contains(e.target) && !e.target.closest(".tile")) $("pop").classList.remove("open"); });
+
+Object.keys(BUILDS).forEach(r => { const c = make("button", "role", r); c.onclick = () => show(r); $("roles").append(c); });
+show("Glass Cannon");
+</script>
+</body>
+</html>
