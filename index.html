@@ -97,6 +97,15 @@ button{font:inherit;color:inherit;cursor:pointer}
 .stat b{display:block;font-size:22px}
 .stat span{font-size:11px;color:var(--dim);text-transform:uppercase}
 
+.gs{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:10px 12px;margin-top:14px}
+.gs .gsh{display:flex;justify-content:space-between;font-size:11px;color:var(--dim);text-transform:uppercase;letter-spacing:.08em;margin-bottom:6px}
+.gsg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.gsb{background:var(--panel2);border:0;border-left:3px solid var(--c);border-radius:4px;padding:7px 8px;text-align:left}
+.gsb b{display:block;font-size:18px}
+.gsb span{font-size:10.5px;color:var(--dim);text-transform:uppercase}
+.gsb.over b{color:var(--named)}
+.gun{display:flex;gap:6px;margin-top:6px}
+.gun .gsb{flex:1}
 .more{width:100%;margin-top:16px;padding:12px;border:1px solid var(--line);border-radius:6px;background:var(--panel);font-weight:700}
 .foot{margin-top:30px;text-align:center}
 .foot a{color:var(--dim);font-size:13px}
@@ -289,6 +298,70 @@ function bonusGroups(b) {
     return {...gr, bonuses: (src && src.bonuses) || {}};
   }).sort((a, b) => b.n - a.n);
 }
+/* ===== Max-roll stats for a build ===== */
+const CAP_CHC = 60, BASE_CHD = 25;
+const STAT_KEY = n => { n = lc(n);
+  if (/weapon damage/.test(n)) return "wd"; if (/crit\w*( hit)? chance/.test(n)) return "chc"; if (/crit\w*( hit)? damage/.test(n)) return "chd";
+  if (/headshot damage/.test(n)) return "hsd"; if (/^armor$/.test(n)) return "armor"; if (/skill tier/.test(n)) return "tier"; if (/^health$/.test(n)) return "health"; return ""; };
+const BONUS_RE = /\+?(\d+(?:[.,]\d+)?)\s*(%?)\s*(Total Weapon Damage|Weapon Damage|Crit(?:ical)?(?: Hit)? Chance|Crit(?:ical)?(?: Hit)? Damage|Headshot Damage|Skill Tier|Armor(?!\s*(?:Regen|on|Kit|Repair)))/gi;
+function buildStats(b) {
+  const parts = {wd: [], chc: [], chd: [], hsd: [], armor: [], tier: [], health: []};
+  const add = (k, v, from) => { if (k && v && parts[k]) parts[k].push([from, v]); };
+  const armorPct = [];
+  A(b.gear).forEach(g => {
+    if (g.core) add(STAT_KEY(g.core), attrInfo(g.core).max, cap(g.slot) + " core");
+    A(g.minors).forEach(m => add(STAT_KEY(m), attrInfo(m).max, cap(g.slot) + " roll"));
+  });
+  bonusGroups(b).forEach(gr => Object.keys(gr.bonuses).forEach(k => { if (+k > gr.n) return;
+    let m; const re = new RegExp(BONUS_RE.source, "gi"), t = String(gr.bonuses[k]);
+    while ((m = re.exec(t))) if (!/stack/i.test(t.slice(m.index, m.index + 80))) {
+      if (/^armor$/i.test(m[3]) && m[2] === "%") { armorPct.push([gr.name + " " + k + "pc", parseFloat(m[1])]); continue; }
+      add(STAT_KEY(m[3].replace(/^total /i, "")), parseFloat(m[1]), gr.name + " " + k + "pc"); } }));
+  const sum = k => parts[k].reduce((a, x) => a + x[1], 0);
+  const R = {parts, wd: sum("wd"), rawChc: sum("chc"), chd: BASE_CHD + sum("chd"), hsd: sum("hsd"), armor: sum("armor") * (1 + armorPct.reduce((a, x) => a + x[1], 0) / 100), armorPct, tier: Math.min(6, sum("tier")), health: sum("health")};
+  R.chc = Math.min(R.rawChc, CAP_CHC);
+  // main gun
+  const w = A(b.weapons)[0];
+  if (w) {
+    const ws = byName(D.weaponstats, w.name) || {}, ex = byName(D.weapons && D.weapons.exotics, w.name) || {};
+    let chc = R.rawChc, chd = R.chd, wd = R.wd;
+    A(w.attrs).forEach(a => { const v = attrInfo(a, true).max || 0, k = STAT_KEY(a); if (k === "chc") chc += v; if (k === "chd") chd += v; if (k === "wd") wd += v; });
+    chc = Math.min(chc, CAP_CHC);
+    R.gun = {name: w.name, rpm: ws.rpm || ex.baseRpm, mag: ws.mag || ex.baseMag, reload: ws.reload,
+      boost: (1 + wd / 100) * (1 + chc / 100 * chd / 100), chc, chd, wd};
+  }
+  return R;
+}
+const kfmt = v => v >= 1e6 ? (v / 1e6).toFixed(1) + "M" : v >= 1000 ? Math.round(v / 1000) + "k" : String(Math.round(v * 10) / 10);
+const STAT_INFO = {
+  wd: ["Weapon Damage", "red", v => "+" + kfmt(v) + "%"], chc: ["Crit Chance", "red", v => kfmt(v) + "%"], chd: ["Crit Damage", "red", v => kfmt(v) + "%"],
+  hsd: ["Headshot Dmg", "red", v => "+" + kfmt(v) + "%"], armor: ["Armor", "blue", v => kfmt(v)], tier: ["Skill Tier", "yellow", v => String(v)]
+};
+function popStat(k, R) {
+  const [name] = STAT_INFO[k], rows = R.parts[k];
+  const extra = k === "chd" ? [["Base", BASE_CHD]] : [];
+  const pctRows = k === "armor" ? R.armorPct.map(([f, v]) => el("div", {style: "display:flex;justify-content:space-between;margin-bottom:4px"}, el("span", {text: f}), el("strong", {text: "+" + v + "% total"}))) : [];
+  const list = el("div", {}, [...extra, ...rows].map(([f, v]) => el("div", {style: "display:flex;justify-content:space-between;margin-bottom:4px"}, el("span", {text: f}), el("strong", {text: "+" + kfmt(v)}))), pctRows);
+  const notes = k === "chc" && R.rawChc > CAP_CHC ? `You'd have ${kfmt(R.rawChc)}%, but crit chance stops at ${CAP_CHC}%. Swap some crit chance rolls for crit damage.` : "";
+  openPop("Stat (max rolls)", name, [["What it does", txt(ATTR_DESC[{wd: "Weapon Damage", chc: "Critical Hit Chance", chd: "Critical Hit Damage", hsd: "Headshot Damage", armor: "Armor", tier: "Skill Tier"}[k]])],
+    ["Watch out", txt(notes)], ["Where it comes from", rows.length || extra.length ? list : txt("Nothing in this build adds it.")],
+    ["Note", txt("Assumes every roll is maxed. Gear mods, specialization and weapon class bonuses are not counted.")]]);
+}
+function statPanel(b) {
+  const R = buildStats(b);
+  const box = k => { const [n, c, f] = STAT_INFO[k];
+    return el("button", {class: "gsb" + (k === "chc" && R.rawChc > CAP_CHC ? " over" : ""), style: `--c:var(--${c})`, onclick: () => popStat(k, R)}, el("b", {text: f(R[k])}), el("span", {text: n})); };
+  const g = R.gun, gb = (v, n, why) => el("button", {class: "gsb", style: "--c:var(--orange)", onclick: () => openPop("Main gun", g.name, [[n, txt(why)]])}, el("b", {text: v == null ? "–" : String(v)}), el("span", {text: n}));
+  return el("div", {class: "gs"},
+    el("div", {class: "gsh"}, el("span", {text: "Stats · max rolls"}), el("span", {text: "tap one"})),
+    el("div", {class: "gsg"}, ["wd", "chc", "chd", "hsd", "armor", "tier"].map(box)),
+    g ? el("div", {class: "gsh", style: "margin-top:10px"}, el("span", {text: "Main gun · " + g.name})) : null,
+    g ? el("div", {class: "gun"},
+      gb("×" + g.boost.toFixed(2), "Dmg boost", `How much harder each bullet hits on average than the bare gun, from weapon damage ${kfmt(g.wd)}%, crit chance ${kfmt(g.chc)}% and crit damage ${kfmt(g.chd)}% (gear plus this gun's rolls). The game doesn't publish base damage, so this is a boost, not a damage number.`),
+      gb(g.rpm, "RPM", "Rounds per minute: how fast it shoots."),
+      gb(g.mag, "Mag", "Bullets per magazine."),
+      gb(g.reload != null ? g.reload + "s" : null, "Reload", "Seconds to reload.")) : null);
+}
 const STAT_NAMES = {chc: ["Crit Chance", "%"], chd: ["Crit Damage", "%"], hsd: ["Headshot Dmg", "%"],
   wd: ["Weapon Dmg", "%"], armor: ["Armor", ""], skillTier: ["Skill Tier", ""]};
 const fmtStat = (k, v) => k === "armor" ? (v >= 1e6 ? (v / 1e6).toFixed(1) + "M" : v >= 1000 ? Math.round(v / 1000) + "k" : v) : v + STAT_NAMES[k][1];
@@ -314,7 +387,7 @@ function openPop(kind, title, blocks, tick, back) {
   pop.scrollTop = 0;
   pop.classList.add("open"); shade.classList.add("open");
 }
-const txt = s => el("div", {text: s});
+const txt = s => s ? el("div", {text: s}) : null;
 function popAttr(name, isCore, onWeapon, back) {
   const a = attrInfo(name, onWeapon), col = ATTR_COLOR(name);
   openPop((isCore ? "Core attribute" : "Attribute") + (col ? " · " + col : ""), name, [
@@ -452,6 +525,7 @@ function viewBuild(b) {
     el("div", {class: "bars"}, bars(b).map(([k, v, c]) =>
       el("div", {class: "bar"}, el("b", {text: k}), el("div", {class: "meter"}, el("i", {style: `width:${v}%;background:${c}`}))))),
 
+    statPanel(b),
     el("div", {class: "label"}, el("span", {text: "Weapons"}), el("span", {text: `${g}/${n} got`})),
     el("div", {class: "row3"}, A(b.weapons).map(w =>
       tile(cap(w.slot), w.name, weaponKind(w.name), w.talent && w.talent.length <= 40 ? w.talent : "", "", b.id + "|" + w.slot, () => popWeapon(b, w), A(w.attrs).map(n => [n, false])))),
