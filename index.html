@@ -57,6 +57,25 @@ button{font:inherit;color:inherit;cursor:pointer}
 .tile .slot{font-size:10px;color:var(--dim);text-transform:uppercase;letter-spacing:.05em}
 .tile .item{font-weight:700;margin-top:3px;font-size:14px;padding-right:18px}
 .tile .tal{font-size:12px;color:var(--orange);margin-top:3px}
+.tile .rl{margin-top:6px;display:grid;gap:2px}
+.tile .rl div{font-size:11.5px;color:#c4c9d0;display:flex;align-items:center;gap:5px;white-space:nowrap;overflow:hidden}
+.tile .rl i{flex:none;width:8px;height:8px;border-radius:2px}
+.tile .rl .cr{font-weight:700;color:var(--text)}
+/* game-style roll rows in the pop-up */
+.rolls{display:grid;gap:6px}
+.rollrow{display:block;width:100%;text-align:left;background:#0e1014;border:1px solid var(--line);border-radius:4px;padding:8px 10px}
+.rollrow .top2{display:flex;align-items:center;gap:8px}
+.rollrow .ic{width:18px;height:18px;border-radius:50%;border:2px solid var(--c);display:grid;place-items:center;flex:none}
+.rollrow .ic::after{content:"";width:6px;height:6px;border-radius:50%;background:var(--c)}
+.rollrow .v{color:var(--c);font-weight:800;min-width:60px}
+.rollrow .n{flex:1}
+.rollrow .n small{color:var(--dim);margin-left:6px}
+.rollrow .go2{color:var(--dim)}
+.rollrow .ln{height:3px;background:var(--c);margin-top:7px;border-radius:2px;opacity:.85}
+.talbox{display:block;width:100%;text-align:left;background:linear-gradient(180deg,#2a1406,#1a0d05);border:1px solid #6b3410;border-radius:4px;padding:12px}
+.talbox .tn{font-weight:800;font-size:16px;margin-bottom:6px}
+.talbox .td{color:#e6ddd5}
+.talbox .tp{color:var(--named);margin-top:8px;font-size:13px}
 .tile .core{position:absolute;right:7px;top:7px;width:10px;height:10px;border-radius:2px}
 .tile.got::after{content:"✓";position:absolute;right:8px;bottom:5px;color:var(--set);font-weight:900}
 .exotic{border-left-color:var(--exotic);background:linear-gradient(90deg,#3a1610,var(--panel) 70%)}
@@ -181,6 +200,46 @@ function weaponClass(name) {
   return c ? c.name : (s.class || "");
 }
 
+/* ===== Attributes: short names and what they do ===== */
+const SHORT = {"Weapon Damage": "Weapon Dmg", "Critical Hit Chance": "Crit Chance", "Critical Hit Damage": "Crit Damage",
+  "Headshot Damage": "Headshot Dmg", "Weapon Handling": "Handling", "Armor Regeneration": "Armor Regen",
+  "Explosive Resistance": "Explosive Res", "Hazard Protection": "Hazard Prot", "Damage to Targets Out of Cover": "Dmg Out of Cover",
+  "Damage to Armor": "Dmg to Armor", "Health Damage": "Health Dmg", "Protection from Elites": "Elite Prot", "Status Effects": "Status Effects",
+  "Repair Skills": "Repair Skills", "Skill Damage": "Skill Dmg", "Incoming Repairs": "Incoming Rep"};
+const short = n => SHORT[n] || n;
+const ATTR_DESC = {
+  "Weapon Damage": "More damage with every gun. The main red stat.",
+  "Armor": "More armour. You can take more hits before your health goes. The main blue stat.",
+  "Skill Tier": "Each tier makes all your skills stronger. Tier 6 is the max. The main yellow stat.",
+  "Critical Hit Chance": "Chance that a bullet crits. Most builds stop at 50–60%.",
+  "Critical Hit Damage": "Extra damage when a bullet crits.",
+  "Headshot Damage": "Extra damage when you hit the head.",
+  "Weapon Handling": "Faster reload, swap and aim, and less recoil.",
+  "Health Damage": "Extra damage to an enemy's health (after their armour is gone).",
+  "Damage to Armor": "Extra damage to enemy armour.",
+  "Damage to Targets Out of Cover": "Extra damage to enemies who aren't behind cover.",
+  "Rate of Fire": "Shoot faster.", "Accuracy": "Less bullet spread.", "Optimal Range": "Full damage from further away.",
+  "Ammo Capacity": "Bigger magazine.",
+  "Armor Regeneration": "Your armour repairs itself every second.",
+  "Armor on Kill": "Get armour back when you kill an enemy.",
+  "Health": "More health under your armour.",
+  "Hazard Protection": "Less time burning, bleeding, stuck in foam and so on.",
+  "Explosive Resistance": "Less damage from explosions.",
+  "Incoming Repairs": "Heals on you are stronger.",
+  "Protection from Elites": "Less damage from elite (yellow-bar) enemies.",
+  "Reduced Threat": "Enemies pick on you less.", "Shield Health": "Your shield takes more damage before it breaks.",
+  "Skill Damage": "Skills that do damage hit harder.", "Skill Haste": "Skills come back faster (shorter cooldown).",
+  "Repair Skills": "Skills that heal heal more.", "Status Effects": "Burn, bleed, shock, foam and so on are stronger and last longer.",
+  "Skill Duration": "Skills stay out longer.", "Skill Health": "Your skills (drone, turret and so on) are harder to break."
+};
+function attrInfo(name, onWeapon) {
+  const AT = D.attributes || {};
+  const lists = onWeapon ? [AT.weaponAttributes, AT.minor, AT.core] : [AT.core, AT.minor];
+  for (const l of lists) { const a = byName(l, name); if (a) return a; }
+  return {name};
+}
+const fmtMax = a => a.max == null ? "" : a.unit === "%" ? "+" + a.max + "%" : a.max >= 1000 ? "+" + Math.round(a.max).toLocaleString("en-GB") : "+" + a.max + (a.unit && a.unit !== "flat" ? " " + a.unit : "");
+
 /* ===== Saved ticks ===== */
 let got;
 try { got = new Set(JSON.parse(localStorage.getItem("d2b.got") || "[]")); } catch (e) { got = new Set(); }
@@ -238,28 +297,53 @@ const fmtStat = (k, v) => k === "armor" ? (v >= 1e6 ? (v / 1e6).toFixed(1) + "M"
 const pop = document.getElementById("pop"), shade = document.getElementById("shade");
 function closePop() { pop.classList.remove("open"); shade.classList.remove("open"); }
 shade.onclick = closePop;
-function openPop(kind, title, blocks, tick) {
+function openPop(kind, title, blocks, tick, back) {
   const btns = el("div", {class: "btns"});
+  if (back) btns.append(el("button", {class: "cl", text: "‹ Back", onclick: back}));
   if (tick) {
     const on = got.has(tick);
     btns.append(el("button", {class: "go", text: on ? "Untick" : "I've got this ✓",
       onclick: () => { on ? got.delete(tick) : got.add(tick); saveGot(); closePop(); render(); }}));
   }
-  btns.append(el("button", {class: "cl", text: "Close", onclick: closePop}));
+  if (!back) btns.append(el("button", {class: "cl", text: "Close", onclick: closePop}));
   pop.replaceChildren(
     el("div", {class: "kind", text: kind}),
     el("h2", {text: title}),
-    ...blocks.filter(x => x && x[1]).map(([h, body]) => el("div", {class: "blk"}, el("b", {text: h}), body)),
+    ...blocks.filter(x => x && x[1]).map(([h, body]) => el("div", {class: "blk"}, h ? el("b", {text: h}) : null, body)),
     btns);
   pop.scrollTop = 0;
   pop.classList.add("open"); shade.classList.add("open");
 }
 const txt = s => el("div", {text: s});
-const attrLine = names => el("div", {}, A(names).map(n => el("div", {}, el("span", {style: `color:var(--${ATTR_COLOR(n) || "dim"})`, text: "■ "}), n)));
+function popAttr(name, isCore, onWeapon, back) {
+  const a = attrInfo(name, onWeapon), col = ATTR_COLOR(name);
+  openPop((isCore ? "Core attribute" : "Attribute") + (col ? " · " + col : ""), name, [
+    ["What it does", txt(ATTR_DESC[name] || a.notes || "No description saved yet.")],
+    ["Best roll", txt(a.max != null ? fmtMax(a) + (a.prototypeMax ? "  (prototype gear: +" + a.prototypeMax + (a.unit === "%" ? "%" : "") + ")" : "") : "")]
+  ], null, back);
+}
+// game-style list of rolls; each row opens what that roll does
+function rollList(core, minors, onWeapon, back) {
+  const rows = [];
+  const row = (n, isCore) => {
+    const a = attrInfo(n, onWeapon), c = ATTR_COLOR(n) || "dim";
+    return el("button", {class: "rollrow", style: `--c:var(--${c})`, onclick: () => popAttr(n, isCore, onWeapon, back)},
+      el("div", {class: "top2"}, el("span", {class: "ic"}), el("span", {class: "v", text: fmtMax(a)}),
+        el("span", {class: "n"}, n, isCore ? el("small", {text: "core"}) : null), el("span", {class: "go2", text: "›"})),
+      el("div", {class: "ln"}));
+  };
+  if (core) rows.push(row(core, true));
+  A(minors).forEach(n => rows.push(row(n, false)));
+  return el("div", {class: "rolls"}, rows);
+}
+function talentBox(name, desc, perfect) {
+  return el("div", {class: "talbox"}, el("div", {class: "tn", text: name}), el("div", {class: "td", text: desc || "No description saved yet."}),
+    perfect ? el("div", {class: "tp", text: perfect}) : null);
+}
 function talentBlock(name) {
-  const t = talentInfo(name);
   if (!name) return null;
-  return ["Talent: " + name, el("div", {}, t ? t.desc : "No description saved yet.", t && t.perfect ? el("div", {class: "dim", text: t.perfect}) : null)];
+  const t = talentInfo(name);
+  return ["Talent", talentBox(name, t && t.desc, t && t.perfect)];
 }
 function bonusBlock(bonuses, have) {
   const keys = Object.keys(bonuses || {}).sort((a, b) => a - b);
@@ -273,19 +357,18 @@ function popGear(b, g) {
   const blocks = [];
   if (g.kind === "exotic") {
     const e = byName(D.exoticGear, g.item);
-    if (e && e.talent) blocks.push(["Talent: " + e.talent.name, txt(e.talent.desc)]);
+    if (e && e.talent) blocks.push(["Talent", talentBox(e.talent.name, e.talent.desc)]);
   } else blocks.push(talentBlock(g.talent));
+  blocks.unshift(["Rolls (tap one)", rollList(g.core, g.minors, false, () => popGear(b, g))]);
   const grp = bonusGroups(b).find(x => x.name === g.item);
   if (grp) blocks.push([`${grp.kind === "set" ? "Set" : "Brand"} bonus (you have ${grp.n})`, bonusBlock(grp.bonuses, grp.n)]);
-  blocks.push(["Roll this", el("div", {}, g.core ? el("div", {}, el("span", {style: `color:var(--${CORE_COLOR(g.core) || "dim"})`, text: "■ "}), el("strong", {text: g.core + " (core)"})) : null, attrLine(g.minors))]);
   blocks.push(["Why", txt(g.why)]);
   blocks.push(["Can't find it? Use", txt(g.swap)]);
   openPop(cap(g.slot) + " · " + kindName, g.item, blocks, b.id + "|" + g.slot);
 }
 function popWeapon(b, w) {
   const k = weaponKind(w.name), named = byName(D.weapons && D.weapons.named, w.name);
-  const blocks = [talentBlock(w.talent || (named && named.perfectTalent))];
-  blocks.push(["Roll this", attrLine(w.attrs)]);
+  const blocks = [["Rolls (tap one)", rollList("", w.attrs, true, () => popWeapon(b, w))], talentBlock(w.talent || (named && named.perfectTalent))];
   blocks.push(["Why", txt(w.why)]);
   openPop(cap(w.slot) + " · " + ({exotic: "Exotic", named: "Named"}[k] || weaponClass(w.name) || "Weapon"), w.name, blocks, b.id + "|" + w.slot);
 }
@@ -341,11 +424,13 @@ function viewList() {
   ];
 }
 
-function tile(slot, item, kind, extra, core, key, onclick) {
+function tile(slot, item, kind, extra, core, key, onclick, rolls) {
   return el("button", {class: "tile " + (kind || "") + (got.has(key) ? " got" : ""), onclick},
     el("div", {class: "slot", text: slot}),
     el("div", {class: "item", text: item}),
     extra ? el("div", {class: "tal", text: extra}) : null,
+    A(rolls).length ? el("div", {class: "rl"}, A(rolls).map(([n, isCore]) =>
+      el("div", {class: isCore ? "cr" : ""}, el("i", {style: `background:var(--${ATTR_COLOR(n) || "dim"})`}), short(n)))) : null,
     core ? el("i", {class: "core", style: `background:var(--${core})`}) : null);
 }
 
@@ -369,12 +454,12 @@ function viewBuild(b) {
 
     el("div", {class: "label"}, el("span", {text: "Weapons"}), el("span", {text: `${g}/${n} got`})),
     el("div", {class: "row3"}, A(b.weapons).map(w =>
-      tile(cap(w.slot), w.name, weaponKind(w.name), w.talent && w.talent.length <= 40 ? w.talent : "", "", b.id + "|" + w.slot, () => popWeapon(b, w)))),
+      tile(cap(w.slot), w.name, weaponKind(w.name), w.talent && w.talent.length <= 40 ? w.talent : "", "", b.id + "|" + w.slot, () => popWeapon(b, w), A(w.attrs).map(n => [n, false])))),
 
     el("div", {class: "label", text: "Gear"}),
     el("div", {class: "row2"}, gear.map(x => {
       const tal = x.kind === "exotic" ? ((byName(D.exoticGear, x.item) || {}).talent || {}).name : x.talent;
-      return tile(cap(x.slot), x.item, x.kind, tal, CORE_COLOR(x.core), b.id + "|" + x.slot, () => popGear(b, x));
+      return tile(cap(x.slot), x.item, x.kind, tal, "", b.id + "|" + x.slot, () => popGear(b, x), [[x.core, true], ...A(x.minors).map(n => [n, false])].filter(r => r[0]));
     })),
 
     el("div", {class: "label", text: "Skills"}),
