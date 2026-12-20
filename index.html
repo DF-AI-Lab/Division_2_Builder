@@ -23,7 +23,16 @@ button{font:inherit;color:inherit;cursor:pointer}
 .back{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:8px 12px;font-weight:700}
 
 /* role chips */
-.roles{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px;margin-bottom:14px}
+.roles{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.finder{background:var(--panel);border:1px solid var(--line);border-left:5px solid var(--orange);border-radius:6px;padding:12px 14px;margin-bottom:16px}
+.finder b{display:block;font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--orange);margin-bottom:8px}
+.finder .fr{display:flex;gap:8px}
+.finder input{flex:1;min-width:0;background:var(--bg);border:1px solid var(--line);border-radius:6px;color:var(--text);font:inherit;padding:10px}
+.finder button{background:var(--orange);color:#111;border:0;border-radius:6px;padding:0 16px;font-weight:800}
+.finder .hint{color:var(--dim);font-size:13px;margin-top:6px}
+.rank{float:right;font-weight:900;color:var(--dim);font-size:15px}
+.auto{display:inline-block;margin-left:6px;padding:2px 7px;border:1px solid var(--line);border-radius:10px;font-size:11px;color:var(--dim);vertical-align:middle}
+.ihead{font-size:13px;color:var(--dim);margin:0 0 12px}
 .role{flex:none;padding:8px 14px;border:1px solid var(--line);border-radius:20px;background:var(--panel);color:var(--dim);font-weight:700}
 .role.on{background:var(--orange);border-color:var(--orange);color:#111}
 
@@ -292,7 +301,8 @@ function bonusGroups(b) {
   const groups = {};
   A(b.gear).forEach(g => {
     if (g.kind !== "set" && g.kind !== "brand" && g.kind !== "named") return;
-    (groups[g.item] = groups[g.item] || {name: g.item, kind: g.kind === "set" ? "set" : "brand", n: 0}).n++;
+    const key = g.brand || g.item;
+    (groups[key] = groups[key] || {name: key, kind: g.kind === "set" ? "set" : "brand", n: 0}).n++;
   });
   return Object.values(groups).map(gr => {
     const src = gr.kind === "set" ? byName(D.gearsets, gr.name) : byName(D.brands, gr.name);
@@ -434,7 +444,7 @@ function popGear(b, g) {
     if (e && e.talent) blocks.push(["Talent", talentBox(e.talent.name, e.talent.desc)]);
   } else blocks.push(talentBlock(g.talent));
   blocks.unshift(["Rolls (tap one)", rollList(g.core, g.minors, false, () => popGear(b, g))]);
-  const grp = bonusGroups(b).find(x => x.name === g.item);
+  const grp = bonusGroups(b).find(x => x.name === (g.brand || g.item));
   if (grp) blocks.push([`${grp.kind === "set" ? "Set" : "Brand"} bonus (you have ${grp.n})`, bonusBlock(grp.bonuses, grp.n)]);
   blocks.push(["Why", txt(g.why)]);
   blocks.push(["Can't find it? Use", txt(g.swap)]);
@@ -462,6 +472,225 @@ function popMore(b) {
 }
 const cap = s => String(s || "").charAt(0).toUpperCase() + String(s || "").slice(1);
 
+/* ===== Auto builder: a build for any item, one per role ===== */
+const SLOTS = ["mask", "chest", "backpack", "gloves", "holster", "kneepads"];
+const CORE_OF = {red: "Weapon Damage", blue: "Armor", yellow: "Skill Tier"};
+const ROLE_PLAN = {
+  "Glass Cannon": {cores: {}, cls: ["ar", "mmr", "rifle", "lmg"], def: "red", styles: ["crit", "headshot", "hybrid"], words: /weapon damage|critical|headshot|rate of fire|rifle damage|smg damage|lmg damage|shotgun damage|pistol damage/gi,
+    chest: ["Obliterate", "Glass Cannon"], backpack: ["Vigilance", "Composure"], skills: /^damage$|buff|revive/i, spec: "Sharpshooter", wtal: /damage|crit|headshot/i,
+    plan: "Pure damage: all red cores, max crit. Hit hard, stay in cover, you go down fast.",
+    play: ["Stay in cover and shoot from range", "Keep crit chance near 60%", "Reload only when safe"], pros: ["Highest damage", "Fast kills"], cons: ["Very fragile", "Punished for mistakes"]},
+  "DPS": {cores: {kneepads: "blue"}, cls: ["ar", "lmg", "smg", "rifle"], def: "red", styles: ["crit", "hybrid", "ar", "lmg"], words: /weapon damage|critical|headshot|rate of fire|handling|rifle damage|smg damage|lmg damage|shotgun damage/gi,
+    chest: ["Obliterate", "Unstoppable Force"], backpack: ["Vigilance", "Versatile"], skills: /^damage$|buff|revive|defence/i, spec: "Gunner", wtal: /damage|crit|swap|stack/i,
+    plan: "Damage first with one blue core so you live a bit longer.",
+    play: ["Push when enemies are stripped", "Use your second gun for armoured enemies", "Keep the blue core on kneepads"], pros: ["Big damage", "A bit safer than glass cannon"], cons: ["Still squishy on hard modes"]},
+  "Skills": {cores: {}, cls: ["ar", "lmg", "rifle"], def: "yellow", styles: ["skill", "status", "explosive", "burn"], words: /skill damage|skill haste|status|skill tier|explosive|skill duration|skill efficiency/gi,
+    chest: ["Kinetic Momentum", "Spark"], backpack: ["Combined Arms", "Shock and Awe", "Calculated"], skills: /damage|burn/i, spec: "Technician", wtal: /skill|status|spark|stack/i,
+    plan: "Skills do the damage: all yellow cores, skill damage and haste.",
+    play: ["Throw out both skills at the start of a fight", "Shoot to trigger skill boosts", "Stay back and let skills work"], pros: ["Safe damage from cover", "Great on groups"], cons: ["Weak when skills are on cooldown"]},
+  "Healer": {cores: {}, cls: ["smg", "ar", "rifle"], def: "yellow", styles: ["healer", "support", "skill"], words: /repair|skill haste|skill duration|skill efficiency|skill tier|incoming/gi,
+    chest: ["Empathic Resolve", "Vanguard"], backpack: ["Safeguard", "Overclock", "Tech Support"], skills: /heal|revive/i, spec: "Survivalist", wtal: /heal|repair|support|skill/i,
+    plan: "Keep the team alive: all yellow cores, repair skills and haste.",
+    play: ["Stay behind the team", "Heal before armour breaks, not after", "Keep a revive skill ready"], pros: ["Team survives much longer", "Wanted in groups"], cons: ["Low damage", "Less useful solo"]},
+  "Tank": {cores: {gloves: "red", holster: "red"}, cls: ["shotgun", "smg", "lmg"], def: "blue", styles: ["tank", "armor"], words: /armor|hazard|health|protection|explosive resistance|threat|regeneration/gi,
+    chest: ["Unbreakable", "Protected Reload", "Entrench"], backpack: ["Bloodsucker", "Adrenaline Rush", "Clutch"], skills: /defen|tank|heal/i, spec: "Gunner", wtal: /armor|bonus armor|kill|close/i,
+    plan: "Soak up damage: four blue cores and armour regen, two red to still hurt.",
+    play: ["Go first and draw fire", "Use the shield or armour kits to stay up", "Let the team shoot what you pull"], pros: ["Very hard to kill", "Great for new players"], cons: ["Lower damage"]},
+  "Team Support": {cores: {mask: "yellow", backpack: "yellow", chest: "blue", kneepads: "blue"}, cls: ["lmg", "ar", "smg"], def: "red", styles: ["support", "healer", "hybrid"], words: /skill|repair|armor|weapon damage|haste|team|allies/gi,
+    chest: ["Vanguard", "Overwatch", "Empathic Resolve"], backpack: ["Leadership", "Protector", "Companion"], skills: /buff|heal|defen|revive/i, spec: "Survivalist", wtal: /allies|team|support|damage/i,
+    plan: "Buff the team: mixed cores so you can heal, tank a bit and shoot.",
+    play: ["Stay near your team for buffs", "Drop skills where the fight is", "Share armour and damage buffs"], pros: ["Makes the whole team better", "Flexible"], cons: ["Weaker alone", "Jack of all trades"]}
+};
+const MINORS = {
+  red: role => /Healer|Skills/.test(role) ? ["Critical Hit Damage", "Weapon Handling"] : ["Critical Hit Chance", "Critical Hit Damage"],
+  blue: role => role === "Tank" ? ["Armor Regeneration", "Hazard Protection"] : ["Armor Regeneration", "Health"],
+  yellow: role => role === "Healer" ? ["Repair Skills", "Skill Haste"] : role === "Team Support" ? ["Repair Skills", "Skill Damage"] : ["Skill Damage", "Skill Haste"]
+};
+const HS_MINORS = ["Headshot Damage", "Critical Hit Damage"];
+const overlap = (a, b) => A(a).filter(x => A(b).includes(x)).length;
+const words = (txt, re) => (String(txt).match(new RegExp(re.source, "gi")) || []).length;
+
+// Every item you can type in
+const ITEMS = (() => {
+  const out = [], seen = new Set(), push = o => { if (o.name && !seen.has(lc(o.name))) { seen.add(lc(o.name)); out.push(o); } };
+  const W = D.weapons || {};
+  A(W.exotics).forEach(w => push({name: w.name, type: "weapon", sub: "exotic", cls: w.class, styles: w.styles, obj: w}));
+  A(W.named).forEach(w => push({name: w.name, type: "weapon", sub: "named", cls: w.class, styles: w.styles, obj: w}));
+  A(W.notable).forEach(w => push({name: w.name, type: "weapon", sub: "", cls: w.class, styles: w.styles, obj: w}));
+  A(D.weaponstats).forEach(w => w.class && push({name: w.name, type: "weapon", sub: "", cls: w.class, styles: [w.class], obj: w}));
+  A(D.exoticGear).forEach(g => push({name: g.name, type: "exoticGear", slot: g.slot, styles: g.styles, obj: g}));
+  A(D.gearsets).forEach(g => push({name: g.name, type: "set", styles: g.styles, obj: g}));
+  A(D.brands).forEach(b => push({name: b.name, type: "brand", styles: b.styles, obj: b}));
+  A(D.brands).forEach(b => A(b.named).forEach(n => push({name: n.name, type: "named", slot: n.slot, brand: b, styles: b.styles, obj: n})));
+  return out;
+})();
+const findItem = n => ITEMS.find(i => lc(i.name) === lc(n)) || ITEMS.find(i => lc(i.name).startsWith(lc(n))) || ITEMS.find(i => lc(i.name).includes(lc(n)));
+
+function bestBrands(role, styles, cls, skip) {
+  const P = ROLE_PLAN[role], want = P.def;
+  return A(D.brands).filter(b => !skip.includes(b.name)).map(b => {
+    const txt = Object.values(b.bonuses || {}).join(" ");
+    let s = words(txt, P.words) * 2 + overlap(b.styles, P.styles) * 2 + overlap(b.styles, styles);
+    if (b.coreColor === want) s += 3;
+    if (cls && new RegExp((byName(A(D.weapons && D.weapons.classes).map(x => ({...x, name: x.id})), cls) || {}).name + " damage", "i").test(txt)) s += 3;
+    return [s, b];
+  }).sort((a, b) => b[0] - a[0]).map(x => x[1]);
+}
+function bestSet(role, styles, cls) {
+  const P = ROLE_PLAN[role];
+  return A(D.gearsets).map(g => {
+    let s = overlap(g.styles, P.styles) * 3 + overlap(g.styles, styles) + (g.coreColor === P.def ? 3 : 0);
+    if (cls && (A(g.pairsWithWeapons).includes(cls) || A(g.styles).includes(cls))) s += 2;
+    return [s, g];
+  }).sort((a, b) => b[0] - a[0])[0][1];
+}
+function pickTalent(list, wanted, styles) {
+  for (const n of wanted) { const t = byName(list, n); if (t) return t.name; }
+  const t = A(list).map(t => [overlap(t.styles, styles), t]).sort((a, b) => b[0] - a[0])[0];
+  return t ? t[1].name : "";
+}
+function weaponPool() {
+  const W = D.weapons || {};
+  return [...A(W.exotics).map(w => ({...w, sub: "exotic"})), ...A(W.named).map(w => ({...w, sub: "named"})), ...A(W.notable).map(w => ({...w, sub: ""}))]
+    .filter(w => w.class && w.class !== "unverified");
+}
+function weaponTalent(w, role, styles) {
+  if (w.sub === "exotic") { const t = String(w.talent || ""), i = t.indexOf(":"); return (i > 0 ? t.slice(0, i) : t.split(/[(.]/)[0]).trim() || "Exotic talent"; }
+  if (w.perfectTalent) return w.perfectTalent;
+  const P = ROLE_PLAN[role];
+  const list = A(D.talents && D.talents.weapon).filter(t => A(t.classes).includes(w.class));
+  const t = list.map(t => [overlap(t.styles, styles) + (P.wtal.test(t.desc) ? 2 : 0), t]).sort((a, b) => b[0] - a[0])[0];
+  return t ? t[1].name : "";
+}
+function weaponAttrs(cls, role) {
+  if (/Healer|Skills/.test(role)) return ["Critical Hit Damage", "Damage to Armor"];
+  if (role === "Tank") return ["Critical Hit Chance", "Damage to Armor"];
+  if (cls === "mmr" || cls === "rifle") return ["Headshot Damage", "Critical Hit Damage"];
+  if (cls === "pistol") return ["Critical Hit Chance"];
+  return ["Critical Hit Chance", "Critical Hit Damage"];
+}
+function pickWeapons(role, styles, seedW, pairs) {
+  const P = ROLE_PLAN[role], pool = weaponPool(), sty = [...new Set([...P.styles, ...A(styles)])];
+  const score = w => { const ci = P.cls.indexOf(w.class);
+    return overlap(w.styles, styles) * 3 + overlap(w.styles, P.styles) * 2 + (ci >= 0 ? 4 - ci : 0) + (w.sub === "exotic" ? 1 : 0)
+      + (A(pairs).some(x => x === w.id || x === w.class || lc(w.name).replace(/[^a-z0-9]/g, "").startsWith(String(x).replace(/[^a-z0-9]/g, ""))) ? 3 : 0) - A(w.styles).length * 0.4; };
+  const best = (f, not) => pool.filter(w => f(w) && !not.includes(w.name)).sort((a, b) => score(b) - score(a))[0];
+  const used = [], out = [];
+  const add = (slot, w, why) => { if (!w) return; used.push(w.name); out.push({slot, name: w.name, talent: weaponTalent(w, role, sty), attrs: weaponAttrs(w.class, role), why}); };
+  let main = seedW;
+  if (!main) {
+    // only one exotic weapon allowed; pick a main gun that suits the role
+    main = best(w => w.class !== "pistol", []);
+  }
+  add("primary", main, seedW ? "Your item" : "Suits this role");
+  const onlyOneExotic = w => !(main.sub === "exotic" && w.sub === "exotic");
+  if (main.class === "pistol") { out[0].slot = "sidearm"; }
+  const second = best(w => w.class !== "pistol" && w.class !== main.class && onlyOneExotic(w), used);
+  add("secondary", second, "A different gun type for other ranges");
+  if (main.class !== "pistol") add("sidearm", best(w => w.class === "pistol" && onlyOneExotic(w), used) || best(w => w.class === "pistol", used), "Backup pistol");
+  else add("primary", best(w => w.class !== "pistol" && w.class !== second.class && onlyOneExotic(w), used), "Main gun");
+  const order = {primary: 0, secondary: 1, sidearm: 2};
+  return out.sort((a, b) => order[a.slot] - order[b.slot]);
+}
+function pickSkills(role, styles) {
+  const P = ROLE_PLAN[role];
+  const list = A(D.skills).filter(s => s.variant && !/unverified|\/|variants/i.test(s.variant + s.skill));
+  const out = [];
+  list.map(s => [(P.skills.test(s.role) ? 5 : 0) + overlap(s.styles, styles) + overlap(s.styles, P.styles), s]).sort((a, b) => b[0] - a[0])
+    .forEach(([, s]) => { if (out.length < 2 && !out.some(o => o.skill === s.skill)) out.push(s); });
+  return out.map(s => ({name: s.variant + " " + s.skill, variant: s.variant, why: cap(s.role)}));
+}
+function pickSpec(role, styles) {
+  const P = ROLE_PLAN[role];
+  const s = A(D.specs).map(s => [overlap(s.styles, styles) + (s.name === P.spec ? 2 : 0), s]).sort((a, b) => b[0] - a[0])[0];
+  return s ? s[1].name : P.spec;
+}
+
+function autoBuild(seedName, role) {
+  const it = findItem(seedName);
+  if (!it) return null;
+  const P = ROLE_PLAN[role];
+  const styles = A(it.styles);
+  const coreFor = slot => CORE_OF[P.cores[slot] || P.def];
+  const gear = {};
+  const minorsFor = (slot, n) => {
+    const col = P.cores[slot] || P.def;
+    const m = col === "red" && /headshot|mmr|sniper/.test(styles.join()) && !/Healer|Skills/.test(role) ? HS_MINORS : MINORS[col](role);
+    return m.slice(0, n);
+  };
+  const put = (slot, item, kind, extra) => { gear[slot] = {slot, item, kind, core: coreFor(slot), minors: minorsFor(slot, kind === "set" ? 1 : 2), ...extra}; };
+  const seedW = it.type === "weapon" ? {...it.obj, class: it.cls, sub: it.sub, name: it.name} : null;
+  let set = it.type === "set" ? it.obj : null;
+  if (seedW && /Healer|Skills|Tank|Team Support/.test(role)) set = bestSet(role, [...styles, ...P.styles], it.cls);
+  const brandsUsed = [];
+  const free = () => SLOTS.filter(s => !gear[s]);
+
+  if (it.type === "exoticGear") {
+    put(it.slot, it.name, "exotic", {why: "Your item", swap: "Any " + P.def + " core piece"});
+  }
+  if (it.type === "named") {
+    put(it.slot, it.name, "named", {brand: it.brand.name, why: "Your item: " + (it.obj.perk || "named item"), swap: it.brand.name + " " + it.slot, talent: it.slot === "chest" || it.slot === "backpack" ? String(it.obj.perk || "").replace(/^perfect(ly)?\s+/i, "").split(/[(:]/)[0].trim() : undefined});
+    brandsUsed.push(it.brand.name);
+  }
+  if (set) {
+    // 4 pieces of the set; chest + backpack carry its own talents
+    const sl = ["chest", "backpack", "gloves", "holster", "mask", "kneepads"].filter(s => !gear[s]).slice(0, 4);
+    sl.forEach(s => put(s, set.name, "set", {why: s === "chest" || s === "backpack" ? "Set talent piece" : "Set piece", swap: "Any " + set.name + " piece",
+      talent: s === "chest" ? (set.chest && set.chest.name) : s === "backpack" ? (set.backpack && set.backpack.name) : undefined}));
+  }
+  if (it.type === "brand") {
+    free().filter(s => s !== "chest" && s !== "backpack").slice(0, 3).forEach(s => put(s, it.name, "brand", {why: "Your brand (3-piece bonus)", swap: "Another " + it.name + " piece"}));
+    brandsUsed.push(it.name);
+  }
+  if (it.type === "named") {
+    free().filter(s => s !== "chest" && s !== "backpack").slice(0, 2).forEach(s => put(s, it.brand.name, "brand", {why: "Same brand as your named item", swap: "Another " + it.brand.name + " piece"}));
+  }
+  // fill the rest with the best brands for this role
+  const order = bestBrands(role, styles, seedW && seedW.class, brandsUsed);
+  let bi = 0;
+  while (free().length) {
+    const b = order[bi++] || A(D.brands)[0];
+    const take = free().length >= 3 && free().length !== 4 ? 3 : free().length === 4 ? 2 : free().length;
+    free().slice(0, take).forEach(s => put(s, b.name, "brand", {why: take > 1 ? `${take}-piece ${b.name} bonus` : b.name + " bonus", swap: "Any " + P.def + " core brand piece"}));
+  }
+  ["chest", "backpack"].forEach(s => { const g = gear[s]; if (g.kind === "brand" && !g.talent) g.talent = pickTalent(D.talents && D.talents[s], P[s], P.styles); });
+
+  const weapons = pickWeapons(role, styles, seedW, set ? set.pairsWithWeapons : null);
+  const b = {
+    id: "auto~" + role + "~" + it.name, auto: true, seed: it.name, role,
+    name: `${it.name} ${role}`, variant: role === "Glass Cannon" ? "glass-cannon" : role === "Tank" ? "survival" : "balanced",
+    styles: [...new Set([...P.styles, ...styles])], difficulty: "auto",
+    summary: `Built around ${it.name}. ${P.plan}`,
+    howToPlay: P.play, pros: P.pros, cons: P.cons,
+    whyItWorks: `The app picked the pieces that best match ${it.name} and the ${role} role from its item list. Check rolls in game; numbers can change with updates.`,
+    weapons, gear: SLOTS.map(s => gear[s]), skills: pickSkills(role, [...styles, ...P.styles]), spec: pickSpec(role, [...P.styles, ...styles]),
+    source: {creator: "Made by the app from your item"}
+  };
+  return b;
+}
+const itemBuilds = name => ROLES.map(r => autoBuild(name, r.id)).filter(Boolean);
+
+/* ===== Top 10 per role ===== */
+const DIFF = {easy: 0, medium: 1, hard: 2};
+function top10(role) {
+  const real = BUILDS.filter(b => b.role === role).sort((a, b) => (b.topDps ? 1 : 0) - (a.topDps ? 1 : 0) || (DIFF[a.difficulty] || 1) - (DIFF[b.difficulty] || 1));
+  const out = real.slice(0, 10);
+  if (out.length < 10) {
+    const P = ROLE_PLAN[role], usedSets = new Set(out.flatMap(b => A(b.gear).map(g => g.item)));
+    const seeds = [...A(D.gearsets), ...A(D.exoticGear)].filter(g => !usedSets.has(g.name))
+      .map(g => [overlap(g.styles, P.styles) * 3 + (g.coreColor === P.def ? 2 : 0), g]).sort((a, b) => b[0] - a[0]);
+    for (const [, g] of seeds) { if (out.length >= 10) break; const b = autoBuild(g.name, role); if (b) out.push(b); }
+  }
+  return out;
+}
+const findBuild = id => {
+  if (!id) return null;
+  const real = BUILDS.find(x => x.id === id);
+  if (real) return real;
+  const m = /^auto~([^~]+)~(.+)$/.exec(id);
+  return m && ROLE_BY[m[1]] ? autoBuild(m[2], m[1]) : null;
+};
+
 /* ===== Views ===== */
 const app = document.getElementById("app");
 let state = {role: "All", id: null};
@@ -480,21 +709,47 @@ function gotCount(b) {
   return [keys.filter(k => got.has(k)).length, keys.length];
 }
 
+function card(b, rank) {
+  const [g, n] = gotCount(b);
+  return el("button", {class: "card", style: `--c:${ROLE_BY[b.role].c}`, onclick: () => go(b.id)},
+    rank ? el("span", {class: "rank", text: "#" + rank}) : null,
+    roleTag(b.role), b.auto ? el("span", {class: "auto", text: "Auto-made"}) : null,
+    el("div", {class: "nm", text: b.name}),
+    el("div", {class: "cardrow"}, pips(b), el("span", {class: "small", text: g ? `${g}/${n} got` : b.auto ? "" : cap(b.difficulty)})));
+}
+function finder() {
+  const inp = el("input", {id: "itembox", list: "itemlist", placeholder: "Type a gun or gear piece", autocomplete: "off"});
+  const goItem = () => { const it = findItem(inp.value.trim()); if (it) location.hash = "item~" + encodeURIComponent(it.name); else { inp.value = ""; inp.placeholder = "Not found, try another name"; } };
+  inp.addEventListener("keydown", e => { if (e.key === "Enter") goItem(); });
+  return el("div", {class: "finder"},
+    el("b", {text: "Build around my item"}),
+    el("div", {class: "fr"}, inp, el("button", {id: "itemgo", text: "Go", onclick: goItem})),
+    el("datalist", {id: "itemlist"}, ITEMS.map(i => el("option", {value: i.name}))),
+    el("div", {class: "hint", text: "Get one build for each role using it."}));
+}
 function viewList() {
   const chips = ["All", ...ROLES.map(r => r.id)].map(r =>
-    el("button", {class: "role" + (state.role === r ? " on" : ""), text: r, onclick: () => { state.role = r; render(); }}));
-  const list = BUILDS.filter(b => state.role === "All" || b.role === state.role);
+    el("button", {class: "role" + (state.role === r ? " on" : ""), text: r === "All" ? "All" : r, onclick: () => { state.role = r; render(); }}));
+  const top = state.role !== "All";
+  const list = top ? top10(state.role) : BUILDS;
   return [
     el("div", {class: "top"}, el("h1", {text: "DIVISION 2 BUILDS"})),
+    finder(),
     el("div", {class: "roles"}, chips),
-    list.map(b => {
-      const [g, n] = gotCount(b);
-      return el("button", {class: "card", style: `--c:${ROLE_BY[b.role].c}`, onclick: () => go(b.id)},
-        roleTag(b.role),
-        el("div", {class: "nm", text: b.name}),
-        el("div", {class: "cardrow"}, pips(b), el("span", {class: "small", text: g ? `${g}/${n} got` : cap(b.difficulty)})));
-    }),
+    top ? el("div", {class: "ihead", text: `Top 10 ${state.role} builds`}) : null,
+    list.map((b, i) => card(b, top ? i + 1 : 0)),
     el("div", {class: "foot"}, el("a", {href: "classic.html", text: "Old version of the app"}))
+  ];
+}
+function viewItem(name) {
+  const it = findItem(name);
+  const bs = it ? itemBuilds(it.name) : [];
+  const kind = it ? ({weapon: "Weapon", exoticGear: "Exotic gear", set: "Gear set", brand: "Brand", named: "Named gear"}[it.type]) : "";
+  return [
+    el("div", {class: "top"}, el("button", {class: "back", text: "‹ Builds", onclick: () => { location.hash = ""; }})),
+    el("div", {class: "name", text: it ? it.name : "Item not found"}),
+    el("div", {class: "ihead", text: it ? `${kind} · one build for each role` : ""}),
+    bs.map(b => card(b, 0))
   ];
 }
 
@@ -519,8 +774,8 @@ function viewBuild(b) {
     .filter(t => t && t.length <= 40);
 
   return [
-    el("div", {class: "top"}, el("button", {class: "back", text: "‹ Builds", onclick: () => { location.hash = ""; }})),
-    roleTag(b.role),
+    el("div", {class: "top"}, el("button", {class: "back", text: b.auto && state.from ? "‹ " + state.from : "‹ Builds", onclick: () => { location.hash = b.auto && state.from ? "item~" + encodeURIComponent(state.from) : ""; }})),
+    roleTag(b.role), b.auto ? el("span", {class: "auto", text: "Auto-made"}) : null,
     el("div", {class: "name", text: b.name}),
     el("div", {class: "sum", text: b.summary}),
     el("div", {class: "bars"}, bars(b).map(([k, v, c]) =>
@@ -573,11 +828,19 @@ function viewBuild(b) {
 }
 
 function render() {
-  const b = state.id && BUILDS.find(x => x.id === state.id);
+  const id = state.id || "";
+  if (id.startsWith("item~")) { app.replaceChildren(...viewItem(id.slice(5)).flat(2).filter(Boolean)); return; }
+  const b = findBuild(id);
   app.replaceChildren(...[b ? viewBuild(b) : viewList()].flat(2).filter(Boolean));
 }
 function go(id) { location.hash = id; }
-function fromHash() { state.id = decodeURIComponent(location.hash.slice(1)) || null; closePop(); render(); window.scrollTo(0, 0); }
+function fromHash() {
+  state.id = decodeURIComponent(location.hash.slice(1)) || null;
+  if (state.id && state.id.startsWith("item~")) state.from = findItem(state.id.slice(5)) ? findItem(state.id.slice(5)).name : null;
+  else if (state.id && state.id.startsWith("auto~")) state.from = state.from || state.id.split("~").slice(2).join("~");
+  else state.from = null;
+  closePop(); render(); window.scrollTo(0, 0);
+}
 window.addEventListener("hashchange", fromHash);
 fromHash();
 </script>
